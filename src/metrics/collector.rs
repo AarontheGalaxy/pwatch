@@ -181,3 +181,38 @@ fn collect_processes(sys: &System) -> Vec<ProcessInfo> {
     procs.truncate(MAX_PROCESSES);
     procs
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::VecDeque;
+
+    #[test]
+    fn history_grows_until_it_reaches_capacity() {
+        let mut h: VecDeque<u64> = VecDeque::new();
+        for i in 0..HISTORY_SIZE {
+            push_history(&mut h, i as u64);
+        }
+        assert_eq!(h.len(), HISTORY_SIZE);
+        assert_eq!(*h.front().unwrap(), 0);
+        assert_eq!(*h.back().unwrap(), HISTORY_SIZE as u64 - 1);
+    }
+
+    #[test]
+    fn history_never_exceeds_capacity_and_evicts_the_oldest_sample() {
+        let mut h: VecDeque<u64> = VecDeque::new();
+        // One full window plus 10 more samples.
+        for i in 0..(HISTORY_SIZE + 10) {
+            push_history(&mut h, i as u64);
+        }
+        assert_eq!(h.len(), HISTORY_SIZE, "buffer must stay bounded");
+        assert_eq!(*h.front().unwrap(), 10, "oldest 10 samples should be gone");
+        assert_eq!(*h.back().unwrap(), (HISTORY_SIZE + 9) as u64);
+    }
+
+    #[test]
+    fn history_holds_a_60_second_window_at_the_default_1s_refresh() {
+        // The README advertises a 60-second rolling chart.
+        assert_eq!(HISTORY_SIZE, 60);
+    }
+}

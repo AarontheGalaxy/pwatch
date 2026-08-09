@@ -27,12 +27,10 @@ pub fn render(
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
-    let filter_lower = state.filter.to_ascii_lowercase();
-
     let mut procs: Vec<&ProcessInfo> = metrics
         .processes
         .iter()
-        .filter(|p| filter_lower.is_empty() || p.name.to_ascii_lowercase().contains(&filter_lower))
+        .filter(|p| p.matches_filter(&state.filter))
         .collect();
 
     sort_processes(&mut procs, state);
@@ -111,5 +109,118 @@ fn truncate(s: &str, max: usize) -> String {
             .map(|(i, _)| i)
             .unwrap_or(s.len());
         format!("{}…", &s[..byte_idx])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn make_proc(pid: u32, name: &str, cpu: f32, mem: u64) -> ProcessInfo {
+        ProcessInfo {
+            pid,
+            name: name.to_string(),
+            cpu_usage: cpu,
+            memory_bytes: mem,
+            status: "Run".to_string(),
+            user: "-".to_string(),
+            command: String::new(),
+        }
+    }
+
+    fn sample() -> Vec<ProcessInfo> {
+        vec![
+            make_proc(300, "alpha", 5.0, 300),
+            make_proc(100, "gamma", 50.0, 100),
+            make_proc(200, "beta", 0.5, 200),
+        ]
+    }
+
+    /// Sorts a copy of `sample()` and returns the resulting process names.
+    fn names_after_sort(col: SortColumn, ascending: bool) -> Vec<String> {
+        let procs = sample();
+        let mut refs: Vec<&ProcessInfo> = procs.iter().collect();
+        let state = ProcessListState {
+            sort_by: col,
+            sort_ascending: ascending,
+            ..Default::default()
+        };
+        sort_processes(&mut refs, &state);
+        refs.iter().map(|p| p.name.clone()).collect()
+    }
+
+    #[test]
+    fn sorts_by_cpu_descending_by_default() {
+        assert_eq!(
+            names_after_sort(SortColumn::Cpu, false),
+            ["gamma", "alpha", "beta"]
+        );
+    }
+
+    #[test]
+    fn cpu_sort_reverses_when_ascending() {
+        assert_eq!(
+            names_after_sort(SortColumn::Cpu, true),
+            ["beta", "alpha", "gamma"]
+        );
+    }
+
+    #[test]
+    fn sorts_by_memory() {
+        assert_eq!(
+            names_after_sort(SortColumn::Memory, true),
+            ["gamma", "beta", "alpha"]
+        );
+        assert_eq!(
+            names_after_sort(SortColumn::Memory, false),
+            ["alpha", "beta", "gamma"]
+        );
+    }
+
+    #[test]
+    fn sorts_by_name_alphabetically() {
+        assert_eq!(
+            names_after_sort(SortColumn::Name, true),
+            ["alpha", "beta", "gamma"]
+        );
+        assert_eq!(
+            names_after_sort(SortColumn::Name, false),
+            ["gamma", "beta", "alpha"]
+        );
+    }
+
+    #[test]
+    fn sorts_by_pid_numerically() {
+        let procs = sample();
+        let mut refs: Vec<&ProcessInfo> = procs.iter().collect();
+        let state = ProcessListState {
+            sort_by: SortColumn::Pid,
+            sort_ascending: true,
+            ..Default::default()
+        };
+        sort_processes(&mut refs, &state);
+        assert_eq!(
+            refs.iter().map(|p| p.pid).collect::<Vec<_>>(),
+            [100, 200, 300]
+        );
+    }
+
+    #[test]
+    fn truncate_leaves_short_names_alone() {
+        assert_eq!(truncate("pwatch", 20), "pwatch");
+    }
+
+    #[test]
+    fn truncate_marks_cut_names_with_an_ellipsis_and_respects_the_width() {
+        let out = truncate("com.apple.WebKit.Networking", 10);
+        assert_eq!(out.chars().count(), 10);
+        assert!(out.ends_with('…'), "got {out:?}");
+    }
+
+    #[test]
+    fn truncate_cuts_on_character_boundaries_not_bytes() {
+        // Multi-byte characters: slicing by byte index here would panic.
+        let out = truncate("ölçüm-süreci-çok-uzun", 8);
+        assert_eq!(out.chars().count(), 8);
     }
 }

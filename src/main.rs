@@ -20,7 +20,7 @@ use app::{App, Tab};
 use metrics::collector::collect_metrics_loop;
 use metrics::types::SystemMetrics;
 
-#[derive(Parser)]
+#[derive(Debug, Parser)]
 #[command(
     name = "pwatch",
     version = "0.1.0",
@@ -32,16 +32,24 @@ struct Cli {
     refresh: Option<u64>,
 
     /// Starting tab (1-6)
-    #[arg(short, long, default_value = "1")]
+    #[arg(short, long, default_value = "1", value_parser = clap::value_parser!(u8).range(1..=6))]
     tab: Option<u8>,
 
     /// Print a single snapshot and exit (no TUI)
     #[arg(long)]
     once: bool,
 
-    /// Output as JSON (use with --once)
-    #[arg(long)]
+    /// Output as JSON (requires --once)
+    #[arg(long, requires = "once")]
     json: bool,
+}
+
+/// The collector spins on a sleep of this length, so a tiny value burns CPU for
+/// no extra detail. Anything under 10ms is clamped rather than rejected.
+const MIN_REFRESH_MS: u64 = 10;
+
+fn refresh_interval_ms(arg: Option<u64>) -> u64 {
+    arg.unwrap_or(1000).max(MIN_REFRESH_MS)
 }
 
 #[tokio::main]
@@ -55,20 +63,12 @@ async fn main() -> Result<()> {
     let metrics = Arc::new(Mutex::new(SystemMetrics::default()));
 
     let metrics_clone = Arc::clone(&metrics);
-    // Enforce a minimum refresh interval of 10ms to prevent CPU spin
-    let refresh_ms = cli.refresh.unwrap_or(1000).max(10);
+    let refresh_ms = refresh_interval_ms(cli.refresh);
     tokio::spawn(async move {
         collect_metrics_loop(metrics_clone, refresh_ms).await;
     });
 
-    let start_tab = match cli.tab.unwrap_or(1) {
-        2 => Tab::Cpu,
-        3 => Tab::Memory,
-        4 => Tab::Disk,
-        5 => Tab::Network,
-        6 => Tab::Process,
-        _ => Tab::Overview,
-    };
+    let start_tab = Tab::from_index(cli.tab.unwrap_or(1));
 
     enable_raw_mode()?;
     let mut stdout = io::stdout();
@@ -272,4 +272,101 @@ fn sanitize_for_terminal(s: &str) -> String {
     s.chars()
         .filter(|c| !c.is_control() || *c == '\t')
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(args: &[&str]) -> Result<Cli, clap::Error> {
+        Cli::try_parse_from(std::iter::once("pwatch").chain(args.iter().copied()))
+    }
+
+    #[test]
+    fn defaults_are_one_second_refresh_on_the_overview_tab() {
+        let cli = parse(&[]).unwrap();
+        assert_eq!(refresh_interval_ms(cli.refresh), 1000);
+        assert_eq!(Tab::from_index(cli.tab.unwrap()), Tab::Overview);
+        assert!(!cli.once);
+        assert!(!cli.json);
+    }
+
+    #[test]
+    fn refresh_accepts_short_and_long_form() {
+        assert_eq!(
+            refresh_interval_ms(parse(&["--refresh", "250"]).unwrap().refresh),
+            250
+        );
+        assert_eq!(
+            refresh_interval_ms(parse(&["-r", "250"]).unwrap().refresh),
+            250
+        );
+    }
+
+    #[test]
+    fn refresh_below_the_floor_is_clamped_rather_than_spinning_the_cpu() {
+        assert_eq!(refresh_interval_ms(Some(0)), MIN_REFRESH_MS);
+        assert_eq!(refresh_interval_ms(Some(1)), MIN_REFRESH_MS);
+        assert_eq!(refresh_interval_ms(Some(10)), 10);
+        assert_eq!(refresh_interval_ms(Some(5000)), 5000);
+    }
+
+    #[test]
+    fn non_numeric_refresh_is_rejected() {
+        assert!(parse(&["--refresh", "fast"]).is_err());
+        assert!(parse(&["--refresh", "-5"]).is_err());
+    }
+
+    #[test]
+    fn tab_accepts_every_documented_value() {
+        for n in 1..=6u8 {
+            let cli = parse(&["--tab", &n.to_string()]).unwrap();
+            assert_eq!(cli.tab, Some(n));
+        }
+    }
+
+    #[test]
+    fn tab_outside_one_to_six_is_rejected_at_the_boundary() {
+        assert!(parse(&["--tab", "0"]).is_err());
+        assert!(parse(&["--tab", "7"]).is_err());
+        assert!(parse(&["--tab", "99"]).is_err());
+    }
+
+    #[test]
+    fn json_without_once_is_rejected() {
+        // The README documents --json as "requires --once"; enforce it rather
+        // than silently ignoring the flag.
+        let err = parse(&["--json"]).unwrap_err();
+        assert_eq!(
+            err.kind(),
+            clap::error::ErrorKind::MissingRequiredArgument,
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn json_with_once_is_accepted() {
+        let cli = parse(&["--once", "--json"]).unwrap();
+        assert!(cli.once && cli.json);
+    }
+
+    #[test]
+    fn once_alone_is_accepted() {
+        let cli = parse(&["--once"]).unwrap();
+        assert!(cli.once && !cli.json);
+    }
+
+    #[test]
+    fn unknown_flags_are_rejected() {
+        assert!(parse(&["--turbo"]).is_err());
+    }
+
+    #[test]
+    fn sanitize_strips_control_characters_but_keeps_tabs() {
+        // Process names come from the OS and are printed straight to a terminal,
+        // so escape sequences must not survive.
+        assert_eq!(sanitize_for_terminal("ok\u{1b}[31mred"), "ok[31mred");
+        assert_eq!(sanitize_for_terminal("a\tb"), "a\tb");
+        assert_eq!(sanitize_for_terminal("a\nb\rc"), "abc");
+    }
 }
