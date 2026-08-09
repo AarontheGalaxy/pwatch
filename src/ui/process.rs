@@ -1,9 +1,9 @@
 use ratatui::{
-    Frame,
     layout::{Constraint, Rect},
     style::{Modifier, Style},
     text::Span,
     widgets::{Block, Borders, Cell, Row, Table},
+    Frame,
 };
 
 use crate::app::{ProcessListState, SortColumn};
@@ -32,10 +32,7 @@ pub fn render(
     let mut procs: Vec<&ProcessInfo> = metrics
         .processes
         .iter()
-        .filter(|p| {
-            filter_lower.is_empty()
-                || p.name.to_ascii_lowercase().contains(&filter_lower)
-        })
+        .filter(|p| filter_lower.is_empty() || p.name.to_ascii_lowercase().contains(&filter_lower))
         .collect();
 
     sort_processes(&mut procs, state);
@@ -60,8 +57,7 @@ pub fn render(
                 Cell::from(truncate(&p.name, 20)).style(Style::default().fg(COLOR_TEXT)),
                 Cell::from(format!("{:.1}", p.cpu_usage))
                     .style(Style::default().fg(usage_color(p.cpu_usage))),
-                Cell::from(format_bytes(p.memory_bytes))
-                    .style(Style::default().fg(COLOR_TEXT)),
+                Cell::from(format_bytes(p.memory_bytes)).style(Style::default().fg(COLOR_TEXT)),
                 Cell::from(truncate(&p.status, 10)).style(Style::default().fg(COLOR_MUTED)),
                 Cell::from(truncate(&p.user, 10)).style(Style::default().fg(COLOR_MUTED)),
             ];
@@ -86,7 +82,7 @@ pub fn render(
     frame.render_stateful_widget(table, inner, &mut state.table_state);
 }
 
-fn sort_processes<'a>(procs: &mut Vec<&'a ProcessInfo>, state: &ProcessListState) {
+fn sort_processes(procs: &mut [&ProcessInfo], state: &ProcessListState) {
     procs.sort_by(|a, b| {
         let ord = match state.sort_by {
             SortColumn::Cpu => a
@@ -97,7 +93,11 @@ fn sort_processes<'a>(procs: &mut Vec<&'a ProcessInfo>, state: &ProcessListState
             SortColumn::Name => a.name.cmp(&b.name),
             SortColumn::Pid => a.pid.cmp(&b.pid),
         };
-        if state.sort_ascending { ord } else { ord.reverse() }
+        if state.sort_ascending {
+            ord
+        } else {
+            ord.reverse()
+        }
     });
 }
 

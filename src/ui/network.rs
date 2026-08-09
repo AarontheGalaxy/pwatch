@@ -1,10 +1,10 @@
 use ratatui::{
-    Frame,
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
     symbols,
     text::{Line, Span},
     widgets::{Axis, Block, Borders, Chart, Dataset, GraphType, Paragraph},
+    Frame,
 };
 
 use crate::config::*;
@@ -33,7 +33,10 @@ pub fn render_overview(frame: &mut Frame, area: Rect, metrics: &SystemMetrics) {
         Line::from(vec![
             Span::styled("↑ ", Style::default().fg(COLOR_SUCCESS)),
             Span::styled(
-                format!("{}/s", format_bytes(metrics.network.transmitted_bytes_per_sec)),
+                format!(
+                    "{}/s",
+                    format_bytes(metrics.network.transmitted_bytes_per_sec)
+                ),
                 Style::default().fg(COLOR_TEXT),
             ),
         ]),
@@ -57,11 +60,7 @@ pub fn render_overview(frame: &mut Frame, area: Rect, metrics: &SystemMetrics) {
 }
 
 pub fn render(frame: &mut Frame, area: Rect, metrics: &SystemMetrics) {
-    let cols = Layout::horizontal([
-        Constraint::Length(28),
-        Constraint::Min(0),
-    ])
-    .split(area);
+    let cols = Layout::horizontal([Constraint::Length(28), Constraint::Min(0)]).split(area);
 
     render_stats(frame, cols[0], metrics);
     render_chart(frame, cols[1], metrics);
@@ -91,7 +90,10 @@ fn render_stats(frame: &mut Frame, area: Rect, metrics: &SystemMetrics) {
         Line::from(vec![
             Span::styled("Upload    ↑  ", Style::default().fg(COLOR_MUTED)),
             Span::styled(
-                format!("{}/s", format_bytes(metrics.network.transmitted_bytes_per_sec)),
+                format!(
+                    "{}/s",
+                    format_bytes(metrics.network.transmitted_bytes_per_sec)
+                ),
                 Style::default().fg(COLOR_SUCCESS),
             ),
         ]),
@@ -148,7 +150,11 @@ fn render_chart(frame: &mut Frame, area: Rect, metrics: &SystemMetrics) {
         .unwrap_or(1)
         .max(1);
 
-    let history_len = metrics.network.rx_history.len().max(metrics.network.tx_history.len());
+    let history_len = metrics
+        .network
+        .rx_history
+        .len()
+        .max(metrics.network.tx_history.len());
     let x_max = (history_len.max(1) - 1) as f64;
 
     let datasets = vec![
@@ -179,14 +185,8 @@ fn render_chart(frame: &mut Frame, area: Rect, metrics: &SystemMetrics) {
                 .bounds([0.0, max_val as f64])
                 .labels(vec![
                     Span::styled("0", Style::default().fg(COLOR_MUTED)),
-                    Span::styled(
-                        format_bytes(max_val / 2),
-                        Style::default().fg(COLOR_MUTED),
-                    ),
-                    Span::styled(
-                        format_bytes(max_val),
-                        Style::default().fg(COLOR_MUTED),
-                    ),
+                    Span::styled(format_bytes(max_val / 2), Style::default().fg(COLOR_MUTED)),
+                    Span::styled(format_bytes(max_val), Style::default().fg(COLOR_MUTED)),
                 ]),
         );
 

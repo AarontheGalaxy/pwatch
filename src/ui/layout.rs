@@ -1,10 +1,10 @@
 use chrono::Local;
 use ratatui::{
-    Frame,
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
     text::{Line, Span},
     widgets::Paragraph,
+    Frame,
 };
 
 use crate::app::{ProcessListState, Tab};
@@ -45,7 +45,12 @@ fn render_title_bar(frame: &mut Frame, area: Rect, hostname: &str) {
     let center_str = format!("{:^width$}", hostname, width = center_width);
 
     let title = Line::from(vec![
-        Span::styled(left_str, Style::default().fg(COLOR_ACCENT).add_modifier(Modifier::BOLD)),
+        Span::styled(
+            left_str,
+            Style::default()
+                .fg(COLOR_ACCENT)
+                .add_modifier(Modifier::BOLD),
+        ),
         Span::styled(center_str, Style::default().fg(COLOR_MUTED)),
         Span::styled(right_str, Style::default().fg(COLOR_MUTED)),
     ]);
@@ -59,11 +64,11 @@ fn render_title_bar(frame: &mut Frame, area: Rect, hostname: &str) {
 fn render_tab_bar(frame: &mut Frame, area: Rect, active: &Tab) {
     let tabs = [
         (Tab::Overview, "1", "Overview"),
-        (Tab::Cpu,      "2", "CPU"),
-        (Tab::Memory,   "3", "Memory"),
-        (Tab::Disk,     "4", "Disk"),
-        (Tab::Network,  "5", "Net"),
-        (Tab::Process,  "6", "Proc"),
+        (Tab::Cpu, "2", "CPU"),
+        (Tab::Memory, "3", "Memory"),
+        (Tab::Disk, "4", "Disk"),
+        (Tab::Network, "5", "Net"),
+        (Tab::Process, "6", "Proc"),
     ];
 
     let mut spans = vec![Span::raw(" ")];
@@ -103,23 +108,14 @@ fn render_content(
 }
 
 fn render_overview(frame: &mut Frame, area: Rect, metrics: &SystemMetrics) {
-    let rows = Layout::vertical([
-        Constraint::Percentage(50),
-        Constraint::Percentage(50),
-    ])
-    .split(area);
+    let rows =
+        Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)]).split(area);
 
-    let top = Layout::horizontal([
-        Constraint::Percentage(50),
-        Constraint::Percentage(50),
-    ])
-    .split(rows[0]);
+    let top =
+        Layout::horizontal([Constraint::Percentage(50), Constraint::Percentage(50)]).split(rows[0]);
 
-    let bottom = Layout::horizontal([
-        Constraint::Percentage(50),
-        Constraint::Percentage(50),
-    ])
-    .split(rows[1]);
+    let bottom =
+        Layout::horizontal([Constraint::Percentage(50), Constraint::Percentage(50)]).split(rows[1]);
 
     cpu::render_overview(frame, top[0], metrics);
     memory::render_overview(frame, top[1], metrics);
@@ -129,7 +125,10 @@ fn render_overview(frame: &mut Frame, area: Rect, metrics: &SystemMetrics) {
 
 fn render_help_bar(frame: &mut Frame, area: Rect, process_list: &ProcessListState) {
     let text = if process_list.filter_mode {
-        format!(" q Quit  Tab Next  j/k Scroll  Esc Exit filter  / filter: \"{}\"", process_list.filter)
+        format!(
+            " q Quit  Tab Next  j/k Scroll  Esc Exit filter  / filter: \"{}\"",
+            process_list.filter
+        )
     } else {
         " q Quit  Tab Next  j/k Scroll  / Filter  c/m/n/p Sort".to_string()
     };

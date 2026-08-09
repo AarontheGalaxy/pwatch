@@ -1,10 +1,10 @@
 use ratatui::{
-    Frame,
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
     symbols,
     text::{Line, Span},
     widgets::{Axis, Block, Borders, Chart, Dataset, Gauge, GraphType, Paragraph, Sparkline},
+    Frame,
 };
 
 use crate::config::*;
@@ -46,7 +46,11 @@ pub fn render_overview(frame: &mut Frame, area: Rect, metrics: &SystemMetrics) {
 
     let info = format!(
         "{} · {} cores · {} MHz",
-        if metrics.cpu.brand.is_empty() { "Unknown" } else { &metrics.cpu.brand },
+        if metrics.cpu.brand.is_empty() {
+            "Unknown"
+        } else {
+            &metrics.cpu.brand
+        },
         metrics.cpu.core_count,
         metrics.cpu.frequency_mhz,
     );
@@ -57,22 +61,14 @@ pub fn render_overview(frame: &mut Frame, area: Rect, metrics: &SystemMetrics) {
 }
 
 pub fn render(frame: &mut Frame, area: Rect, metrics: &SystemMetrics) {
-    let cols = Layout::horizontal([
-        Constraint::Min(0),
-        Constraint::Length(30),
-    ])
-    .split(area);
+    let cols = Layout::horizontal([Constraint::Min(0), Constraint::Length(30)]).split(area);
 
     render_cpu_main(frame, cols[0], metrics);
     render_cpu_info(frame, cols[1], metrics);
 }
 
 fn render_cpu_main(frame: &mut Frame, area: Rect, metrics: &SystemMetrics) {
-    let chunks = Layout::vertical([
-        Constraint::Length(12),
-        Constraint::Min(0),
-    ])
-    .split(area);
+    let chunks = Layout::vertical([Constraint::Length(12), Constraint::Min(0)]).split(area);
 
     render_cpu_chart(frame, chunks[0], metrics);
     render_core_gauges(frame, chunks[1], metrics);
@@ -145,17 +141,14 @@ fn render_core_gauges(frame: &mut Frame, area: Rect, metrics: &SystemMetrics) {
 
     let two_col = inner.width >= 80;
     let per_col = if two_col {
-        (cores.len() + 1) / 2
+        cores.len().div_ceil(2)
     } else {
         cores.len()
     };
 
     if two_col {
-        let cols = Layout::horizontal([
-            Constraint::Percentage(50),
-            Constraint::Percentage(50),
-        ])
-        .split(inner);
+        let cols = Layout::horizontal([Constraint::Percentage(50), Constraint::Percentage(50)])
+            .split(inner);
 
         render_core_column(frame, cols[0], cores, 0, per_col);
         render_core_column(frame, cols[1], cores, per_col, cores.len());
@@ -164,13 +157,7 @@ fn render_core_gauges(frame: &mut Frame, area: Rect, metrics: &SystemMetrics) {
     }
 }
 
-fn render_core_column(
-    frame: &mut Frame,
-    area: Rect,
-    cores: &[f32],
-    start: usize,
-    end: usize,
-) {
+fn render_core_column(frame: &mut Frame, area: Rect, cores: &[f32], start: usize, end: usize) {
     let slice = &cores[start..end.min(cores.len())];
     let constraints: Vec<Constraint> = slice.iter().map(|_| Constraint::Length(1)).collect();
     if constraints.is_empty() {

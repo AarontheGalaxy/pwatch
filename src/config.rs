@@ -1,14 +1,14 @@
 use ratatui::style::Color;
 
-pub const COLOR_BG: Color      = Color::Rgb(9,   9,   11);
-pub const COLOR_SURFACE: Color = Color::Rgb(24,  24,  27);
-pub const COLOR_BORDER: Color  = Color::Rgb(63,  63,  70);
-pub const COLOR_TEXT: Color    = Color::Rgb(244, 244, 245);
-pub const COLOR_MUTED: Color   = Color::Rgb(113, 113, 122);
-pub const COLOR_ACCENT: Color  = Color::Rgb(59,  130, 246);
+pub const COLOR_BG: Color = Color::Rgb(9, 9, 11);
+pub const COLOR_SURFACE: Color = Color::Rgb(24, 24, 27);
+pub const COLOR_BORDER: Color = Color::Rgb(63, 63, 70);
+pub const COLOR_TEXT: Color = Color::Rgb(244, 244, 245);
+pub const COLOR_MUTED: Color = Color::Rgb(113, 113, 122);
+pub const COLOR_ACCENT: Color = Color::Rgb(59, 130, 246);
 pub const COLOR_WARNING: Color = Color::Rgb(234, 179, 8);
-pub const COLOR_DANGER: Color  = Color::Rgb(239, 68,  68);
-pub const COLOR_SUCCESS: Color = Color::Rgb(34,  197, 94);
+pub const COLOR_DANGER: Color = Color::Rgb(239, 68, 68);
+pub const COLOR_SUCCESS: Color = Color::Rgb(34, 197, 94);
 
 pub const HISTORY_SIZE: usize = 60;
 pub const MAX_PROCESSES: usize = 100;

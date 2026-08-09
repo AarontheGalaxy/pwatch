@@ -85,10 +85,7 @@ impl App {
         }
     }
 
-    pub async fn run<B: Backend>(
-        &mut self,
-        terminal: &mut Terminal<B>,
-    ) -> anyhow::Result<()> {
+    pub async fn run<B: Backend>(&mut self, terminal: &mut Terminal<B>) -> anyhow::Result<()> {
         loop {
             let metrics = {
                 let guard = self.metrics.lock().await;
@@ -96,7 +93,13 @@ impl App {
             };
 
             terminal.draw(|frame| {
-                ui::render(frame, &self.active_tab, &metrics, &mut self.process_list, &self.hostname);
+                ui::render(
+                    frame,
+                    &self.active_tab,
+                    &metrics,
+                    &mut self.process_list,
+                    &self.hostname,
+                );
             })?;
 
             if event::poll(Duration::from_millis(16))? {
@@ -161,7 +164,9 @@ impl App {
     fn scroll_up(&mut self) {
         if self.process_list.scroll_offset > 0 {
             self.process_list.scroll_offset -= 1;
-            self.process_list.table_state.select(Some(self.process_list.scroll_offset));
+            self.process_list
+                .table_state
+                .select(Some(self.process_list.scroll_offset));
         }
     }
 
@@ -171,13 +176,14 @@ impl App {
             .processes
             .iter()
             .filter(|p| {
-                filter_lower.is_empty()
-                    || p.name.to_ascii_lowercase().contains(&filter_lower)
+                filter_lower.is_empty() || p.name.to_ascii_lowercase().contains(&filter_lower)
             })
             .count();
         if self.process_list.scroll_offset + 1 < filtered_count {
             self.process_list.scroll_offset += 1;
-            self.process_list.table_state.select(Some(self.process_list.scroll_offset));
+            self.process_list
+                .table_state
+                .select(Some(self.process_list.scroll_offset));
         }
     }
 

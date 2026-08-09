@@ -1,9 +1,9 @@
 use ratatui::{
-    Frame,
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
     text::Span,
     widgets::{Block, Borders, Gauge, Paragraph},
+    Frame,
 };
 
 use crate::config::*;
@@ -113,11 +113,7 @@ fn render_disk_row(
     let color = disk_color(percent);
 
     let label = if short {
-        format!(
-            "{} {}",
-            disk.mount_point,
-            format_percent(percent),
-        )
+        format!("{} {}", disk.mount_point, format_percent(percent),)
     } else {
         format_percent(percent)
     };

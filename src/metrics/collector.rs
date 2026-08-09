@@ -14,8 +14,8 @@ pub async fn collect_metrics_loop(metrics: Arc<Mutex<SystemMetrics>>, refresh_ms
     let mut disks = Disks::new_with_refreshed_list();
 
     // Seed previous network bytes for rate calculation
-    let mut prev_rx: u64 = networks.iter().map(|(_, d)| d.total_received()).sum();
-    let mut prev_tx: u64 = networks.iter().map(|(_, d)| d.total_transmitted()).sum();
+    let mut prev_rx: u64 = networks.values().map(|d| d.total_received()).sum();
+    let mut prev_tx: u64 = networks.values().map(|d| d.total_transmitted()).sum();
 
     let mut cpu_history: std::collections::VecDeque<f32> = std::collections::VecDeque::new();
     let mut mem_history: std::collections::VecDeque<f32> = std::collections::VecDeque::new();
@@ -34,8 +34,8 @@ pub async fn collect_metrics_loop(metrics: Arc<Mutex<SystemMetrics>>, refresh_ms
         let swap = collect_swap(&sys);
         let disk_list = collect_disks(&disks);
 
-        let cur_rx: u64 = networks.iter().map(|(_, d)| d.total_received()).sum();
-        let cur_tx: u64 = networks.iter().map(|(_, d)| d.total_transmitted()).sum();
+        let cur_rx: u64 = networks.values().map(|d| d.total_received()).sum();
+        let cur_tx: u64 = networks.values().map(|d| d.total_transmitted()).sum();
         let elapsed_secs = last_tick.elapsed().as_secs_f64().max(0.001);
         last_tick = Instant::now();
         let rx_per_sec = ((cur_rx.saturating_sub(prev_rx)) as f64 / elapsed_secs) as u64;
@@ -81,10 +81,7 @@ fn push_history<T: Clone>(history: &mut std::collections::VecDeque<T>, val: T) {
     history.push_back(val);
 }
 
-fn collect_cpu(
-    sys: &System,
-    history: &mut std::collections::VecDeque<f32>,
-) -> CpuMetrics {
+fn collect_cpu(sys: &System, history: &mut std::collections::VecDeque<f32>) -> CpuMetrics {
     let cpus = sys.cpus();
     let per_core: Vec<f32> = cpus.iter().map(|c| c.cpu_usage()).collect();
     let overall = if per_core.is_empty() {
@@ -95,7 +92,10 @@ fn collect_cpu(
 
     push_history(history, overall);
 
-    let brand = cpus.first().map(|c| c.brand().to_string()).unwrap_or_default();
+    let brand = cpus
+        .first()
+        .map(|c| c.brand().to_string())
+        .unwrap_or_default();
     let frequency_mhz = cpus.first().map(|c| c.frequency()).unwrap_or(0);
 
     CpuMetrics {
@@ -108,10 +108,7 @@ fn collect_cpu(
     }
 }
 
-fn collect_memory(
-    sys: &System,
-    history: &mut std::collections::VecDeque<f32>,
-) -> MemoryMetrics {
+fn collect_memory(sys: &System, history: &mut std::collections::VecDeque<f32>) -> MemoryMetrics {
     let total = sys.total_memory();
     let used = sys.used_memory();
     let available = sys.available_memory();
@@ -176,7 +173,11 @@ fn collect_processes(sys: &System) -> Vec<ProcessInfo> {
         })
         .collect();
 
-    procs.sort_by(|a, b| b.cpu_usage.partial_cmp(&a.cpu_usage).unwrap_or(std::cmp::Ordering::Equal));
+    procs.sort_by(|a, b| {
+        b.cpu_usage
+            .partial_cmp(&a.cpu_usage)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     procs.truncate(MAX_PROCESSES);
     procs
 }

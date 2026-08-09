@@ -11,9 +11,9 @@ use clap::Parser;
 use crossterm::{
     event::{DisableMouseCapture, EnableMouseCapture},
     execute,
-    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
+    terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
-use ratatui::{Terminal, backend::CrosstermBackend};
+use ratatui::{backend::CrosstermBackend, Terminal};
 use tokio::sync::Mutex;
 
 use app::{App, Tab};
@@ -107,8 +107,8 @@ async fn run_once(as_json: bool) -> Result<()> {
     // First sample — baseline for CPU and network rate calculation
     sys.refresh_all();
     networks.refresh();
-    let prev_rx: u64 = networks.iter().map(|(_, d)| d.total_received()).sum();
-    let prev_tx: u64 = networks.iter().map(|(_, d)| d.total_transmitted()).sum();
+    let prev_rx: u64 = networks.values().map(|d| d.total_received()).sum();
+    let prev_tx: u64 = networks.values().map(|d| d.total_transmitted()).sum();
 
     // Wait 500ms: enough for both meaningful CPU and network rate samples
     tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
@@ -118,8 +118,8 @@ async fn run_once(as_json: bool) -> Result<()> {
     networks.refresh();
     disks.refresh();
 
-    let cur_rx: u64 = networks.iter().map(|(_, d)| d.total_received()).sum();
-    let cur_tx: u64 = networks.iter().map(|(_, d)| d.total_transmitted()).sum();
+    let cur_rx: u64 = networks.values().map(|d| d.total_received()).sum();
+    let cur_tx: u64 = networks.values().map(|d| d.total_transmitted()).sum();
     let rx_per_sec = ((cur_rx.saturating_sub(prev_rx)) as f64 / 0.5) as u64;
     let tx_per_sec = ((cur_tx.saturating_sub(prev_tx)) as f64 / 0.5) as u64;
 
@@ -137,7 +137,10 @@ async fn run_once(as_json: bool) -> Result<()> {
             per_core,
             history: Default::default(),
             core_count: cpus.len(),
-            brand: cpus.first().map(|c| c.brand().to_string()).unwrap_or_default(),
+            brand: cpus
+                .first()
+                .map(|c| c.brand().to_string())
+                .unwrap_or_default(),
             frequency_mhz: cpus.first().map(|c| c.frequency()).unwrap_or(0),
         },
         memory: metrics::types::MemoryMetrics {
@@ -177,8 +180,16 @@ async fn run_once(as_json: bool) -> Result<()> {
                 cpu_usage: p.cpu_usage(),
                 memory_bytes: p.memory(),
                 status: format!("{:?}", p.status()),
-                user: p.user_id().map(|u| u.to_string()).unwrap_or_else(|| "-".to_string()),
-                command: p.cmd().iter().map(|s| s.to_string_lossy().to_string()).collect::<Vec<_>>().join(" "),
+                user: p
+                    .user_id()
+                    .map(|u| u.to_string())
+                    .unwrap_or_else(|| "-".to_string()),
+                command: p
+                    .cmd()
+                    .iter()
+                    .map(|s| s.to_string_lossy().to_string())
+                    .collect::<Vec<_>>()
+                    .join(" "),
             })
             .collect(),
         timestamp: chrono::Utc::now(),
@@ -187,18 +198,24 @@ async fn run_once(as_json: bool) -> Result<()> {
     if as_json {
         println!("{}", serde_json::to_string_pretty(&snapshot)?);
     } else {
-        println!("pwatch snapshot — {}", snapshot.timestamp.format("%Y-%m-%d %H:%M:%S UTC"));
+        println!(
+            "pwatch snapshot — {}",
+            snapshot.timestamp.format("%Y-%m-%d %H:%M:%S UTC")
+        );
         println!();
-        println!("CPU:     {:.1}%  ({} cores, {})",
+        println!(
+            "CPU:     {:.1}%  ({} cores, {})",
             snapshot.cpu.overall_usage,
             snapshot.cpu.core_count,
             sanitize_for_terminal(&snapshot.cpu.brand),
         );
-        println!("Memory:  {}  /  {}",
+        println!(
+            "Memory:  {}  /  {}",
             config::format_bytes(snapshot.memory.used_bytes),
             config::format_bytes(snapshot.memory.total_bytes),
         );
-        println!("Swap:    {}  /  {}",
+        println!(
+            "Swap:    {}  /  {}",
             config::format_bytes(snapshot.swap.used_bytes),
             config::format_bytes(snapshot.swap.total_bytes),
         );
@@ -210,8 +227,10 @@ async fn run_once(as_json: bool) -> Result<()> {
             } else {
                 0.0
             };
-            println!("  {:30}  {:5.1}%  {}  /  {}  ({})",
-                sanitize_for_terminal(&d.mount_point), pct,
+            println!(
+                "  {:30}  {:5.1}%  {}  /  {}  ({})",
+                sanitize_for_terminal(&d.mount_point),
+                pct,
                 config::format_bytes(d.used_bytes),
                 config::format_bytes(d.total_bytes),
                 sanitize_for_terminal(&d.file_system),
@@ -219,16 +238,30 @@ async fn run_once(as_json: bool) -> Result<()> {
         }
         println!();
         println!("Network:");
-        println!("  Total RX: {}", config::format_bytes(snapshot.network.total_received));
-        println!("  Total TX: {}", config::format_bytes(snapshot.network.total_transmitted));
+        println!(
+            "  Total RX: {}",
+            config::format_bytes(snapshot.network.total_received)
+        );
+        println!(
+            "  Total TX: {}",
+            config::format_bytes(snapshot.network.total_transmitted)
+        );
         println!();
         println!("Top processes by CPU:");
         let mut procs = snapshot.processes.clone();
-        procs.sort_by(|a, b| b.cpu_usage.partial_cmp(&a.cpu_usage).unwrap_or(std::cmp::Ordering::Equal));
+        procs.sort_by(|a, b| {
+            b.cpu_usage
+                .partial_cmp(&a.cpu_usage)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         for p in procs.iter().take(10) {
-            println!("  {:6}  {:25}  {:5.1}%  {}",
-                p.pid, sanitize_for_terminal(&p.name), p.cpu_usage,
-                config::format_bytes(p.memory_bytes));
+            println!(
+                "  {:6}  {:25}  {:5.1}%  {}",
+                p.pid,
+                sanitize_for_terminal(&p.name),
+                p.cpu_usage,
+                config::format_bytes(p.memory_bytes)
+            );
         }
     }
 
