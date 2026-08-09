@@ -1,10 +1,12 @@
-# pwatch: Advanced System Monitoring Utility
+# pwatch: Terminal System Monitor
+
+[![CI](https://github.com/AarontheGalaxy/pwatch/actions/workflows/ci.yml/badge.svg)](https://github.com/AarontheGalaxy/pwatch/actions/workflows/ci.yml)
 
 pwatch is a high-performance, terminal-based system monitoring utility designed specifically for macOS and Linux. Built using Rust and the Ratatui framework, it provides an efficient and aesthetically pleasing interface for real-time tracking of hardware resources and process activity.
 
 ## Overview
 
-The application serves as a comprehensive replacement for standard system monitors, offering detailed insights through a multi-tabbed Terminal User Interface (TUI). By leveraging an asynchronous data collection engine powered by Tokio, pwatch ensures consistent rendering performance (approximating 60 FPS) without compromising the accuracy of system metrics.
+The application presents system data through a multi-tabbed Terminal User Interface (TUI). Metric collection runs as a separate Tokio task from rendering, so the interface stays responsive at its own pace regardless of how long a collection cycle takes. The redraw loop waits on input with a 16 ms timeout, which puts its ceiling at roughly 60 redraws per second (see `App::run` in `src/app.rs`); the measured cost of running that loop is in [Performance Profile](#performance-profile).
 
 ## Key Features
 
@@ -19,7 +21,7 @@ The utility partitions system data into logical views for specialized analysis:
 ### Advanced Process Management
 The Process view offers a sophisticated interface for managing running applications:
 *   **Dynamic Sorting:** Sort processes by CPU usage, memory footprint, process name, or PID.
-*   **Real-time Filtering:** Instantly isolate specific processes using an integrated fuzzy-search filter.
+*   **Real-time Filtering:** Isolate processes with `/`. The filter is a case-insensitive substring match on the process name, applied as you type (not fuzzy matching).
 *   **State Persistence:** Maintains scroll position and sorting preferences across refresh cycles.
 
 ### Automation and Scripting
@@ -35,9 +37,28 @@ The pwatch engine is built on three core pillars:
 3.  **Shared State:** An `Arc<Mutex<SystemMetrics>>` architecture ensures thread safety and data consistency between the collection loop and the UI thread.
 
 ## Performance Profile
-*   **Memory Footprint:** Typically under 20MB of RAM during active monitoring.
-*   **CPU Impact:** Minimal, thanks to the event-driven architecture and optimized collection cycles.
-*   **Zero Dependencies:** Static binary output (in release mode) requires no external libraries on the host system.
+
+Measured, not estimated. Numbers are from one machine (see [method](#how-these-numbers-were-measured)) and will differ on yours.
+
+*   **Memory footprint:** peak resident set size of **18.0 MB** over a 90-second run of the TUI at the default 1-second refresh. Snapshot mode (`--once`) peaks at **16.6 MB**.
+*   **CPU cost:** **2.61 seconds of CPU time across 90 seconds of wall clock**, or about 2.9% of one core, with the redraw loop running the whole time.
+*   **Redraw rate:** the loop's ceiling is ~60 redraws/second because it polls for input with a 16 ms timeout. The effective frame rate is not instrumented, so this is a documented upper bound rather than a measured one.
+*   **Runtime dependencies:** the release binary is a single 1.4 MB executable that needs no Rust toolchain, no shared libraries of its own, and no configuration file. It is **not** a fully static binary: on macOS it links the system libraries `libSystem`, `libobjc`, `libiconv`, `CoreFoundation` and `IOKit`, all of which ship with the OS.
+
+### How these numbers were measured
+
+*   **Machine:** Apple Silicon (arm64), macOS 26.6, rustc 1.92.0, `cargo build --release` with the `[profile.release]` settings in `Cargo.toml`.
+*   **TUI memory and CPU:** the binary was run under a pseudo-terminal (`script -q /dev/null ./target/release/pwatch`) and sampled every 15 seconds for 90 seconds with `ps -o rss=,cputime= -p <pid>`. Reported memory is the highest sample; RSS settled at ~18.0 MB rather than climbing.
+*   **Snapshot memory:** `/usr/bin/time -l ./target/release/pwatch --once`, reading "maximum resident set size".
+*   **Linkage:** `otool -L target/release/pwatch`.
+
+Repeat them with:
+
+```bash
+cargo build --release
+/usr/bin/time -l ./target/release/pwatch --once > /dev/null
+otool -L target/release/pwatch          # macOS; use ldd on Linux
+```
 
 ## Installation
 
@@ -90,5 +111,15 @@ Options:
 
 *Note: Pressing a sort key repeatedly toggles between ascending and descending order.*
 
+## Development
+
+```bash
+cargo test                                  # 47 unit tests
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+```
+
+CI runs all three plus a release build on `ubuntu-latest` and `macos-latest` for every push and pull request to `main`. Tests cover CLI argument parsing and rejection, the byte/percentage formatters, process sorting on all four columns in both directions, the `/` filter, the 60-sample history buffer, tab navigation and scroll bounds. There are no tests for the rendering code itself or for the `sysinfo` collection calls, which need a terminal and a live system respectively.
+
 ## License
-Distributed under the MIT License. See `LICENSE` for more information.
+Distributed under the MIT License. See [LICENSE](LICENSE) for more information.
