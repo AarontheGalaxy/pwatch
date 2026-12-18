@@ -220,7 +220,7 @@ mod tests {
     #[test]
     fn truncate_cuts_on_character_boundaries_not_bytes() {
         // Multi-byte characters: slicing by byte index here would panic.
-        let out = truncate("ölçüm-süreci-çok-uzun", 8);
+        let out = truncate("naïve-café-résumé-über-long", 8);
         assert_eq!(out.chars().count(), 8);
     }
 }
