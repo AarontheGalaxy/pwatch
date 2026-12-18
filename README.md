@@ -85,13 +85,15 @@ cargo install --path .
 Usage: pwatch [OPTIONS]
 
 Options:
-  -r, --refresh <MS>   Set metric collection interval in milliseconds [default: 1000]
-  -t, --tab <N>        Define initial view (1:Overview, 2:CPU, 3:Mem, 4:Disk, 5:Net, 6:Proc) [default: 1]
-      --once           Execute a single collection cycle and output snapshot to stdout
-      --json           Output snapshot as structured JSON (requires --once)
-  -h, --help           Display help information
-  -V, --version        Display version information
+  -r, --refresh <REFRESH>  Refresh interval in milliseconds (minimum: 10) [default: 1000]
+  -t, --tab <TAB>          Starting tab (1-6) [default: 1]
+      --once               Print a single snapshot and exit (no TUI)
+      --json               Output as JSON (requires --once)
+  -h, --help               Print help
+  -V, --version            Print version
 ```
+
+Tabs: 1 Overview, 2 CPU, 3 Memory, 4 Disk, 5 Network, 6 Processes.
 
 ## Interaction Model
 
